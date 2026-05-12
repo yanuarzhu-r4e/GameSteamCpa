@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Petualangan Matematika STEAM-CPA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@400;600&display=swap');
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+            touch-action: manipulation;
+            overflow-x: hidden;
+        }
+
+        .title-font {
+            font-family: 'Fredoka One', cursive;
+        }
+
+        .marble {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            cursor: grab;
+            transition: transform 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset -5px -5px 10px rgba(0,0,0,0.2), 2px 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .marble:active {
+            cursor: grabbing;
+            transform: scale(1.1);
+        }
+
+        .drop-zone {
+            min-height: 150px;
+            border: 4px dashed #cbd5e0;
+            border-radius: 20px;
+            transition: all 0.3s;
+        }
+
+        .drop-zone.active {
+            border-color: #48bb78;
+            background-color: #f0fff4;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            background-color: #f00;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body class="bg-blue-50 min-h-screen flex flex-col items-center p-4">
+
+    <!-- Header & Score -->
+    <header class="w-full max-w-2xl flex justify-between items-center mb-6 bg-white p-4 rounded-2xl shadow-md">
+        <div class="flex items-center gap-3">
+            <div class="bg-yellow-400 p-2 rounded-lg">
+                <i class="fas fa-star text-white"></i>
+            </div>
+            <div>
+                <h1 class="text-xl title-font text-blue-600">Petualangan Matematika</h1>
+                <p id="level-indicator" class="text-xs font-semibold text-gray-500 uppercase tracking-widest">Level 1: Konkret</p>
+            </div>
+        </div>
+        <div class="text-right">
+            <p class="text-sm font-bold text-gray-400">SKOR</p>
+            <p id="total-score" class="text-2xl title-font text-green-500">0</p>
+        </div>
+    </header>
+
+    <!-- Main Game Container -->
+    <main id="game-container" class="w-full max-w-2xl bg-white rounded-3xl shadow-xl p-6 relative min-h-[500px] flex flex-col">
+        <!-- Content will be injected here by JavaScript -->
+    </main>
+
+    <!-- Audio Placeholders (Manual triggers) -->
+    <div id="feedback-message" class="fixed bottom-10 left-1/2 -translate-x-1/2 bg-blue-600 text-white px-8 py-3 rounded-full shadow-2xl opacity-0 transition-opacity pointer-events-none text-lg font-bold">
+        Hebat! +10
+    </div>
+
+    <script>
+        const gameContainer = document.getElementById('game-container');
+        const levelIndicator = document.getElementById('level-indicator');
+        const scoreDisplay = document.getElementById('total-score');
+        const feedbackMsg = document.getElementById('feedback-message');
+
+        let score = 0;
+        let currentLevel = 1;
+
+        const colors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A', '#98D8C8', '#F7D794'];
+
+        function updateScore(points) {
+            score += points;
+            scoreDisplay.innerText = score;
+            showFeedback(`Hebat! +${points}`);
+        }
+
+        function showFeedback(text) {
+            feedbackMsg.innerText = text;
+            feedbackMsg.classList.remove('opacity-0');
+            setTimeout(() => feedbackMsg.classList.add('opacity-0'), 1500);
+        }
+
+        function nextLevel() {
+            currentLevel++;
+            renderLevel();
+        }
+
+        // --- LEVEL 1: KONKRET ---
+        function renderLevel1() {
+            levelIndicator.innerText = "Level 1: Fase Konkret (Kelereng)";
+            gameContainer.innerHTML = `
+                <div class="fade-in flex-1">
+                    <h2 class="text-2xl title-font text-gray-800 mb-4 text-center">Ayo Kumpulkan Kelereng!</h2>
+                    <p class="text-lg text-gray-600 mb-6 text-center">Ada <span class="font-bold text-red-500">4 kelereng</span> di meja. <br> Masukkan <span class="font-bold text-blue-500">3 kelereng lagi</span> ke dalam kotak!</p>
+                    
+                    <div id="marbles-source" class="flex flex-wrap justify-center gap-3 p-4 bg-gray-50 rounded-xl mb-6 min-h-[80px]">
+                        ${Array(7).fill().map((_, i) => `
+                            <div class="marble" draggable="true" ondragstart="drag(event)" id="marble-${i}" style="background-color: ${colors[i % colors.length]}">
+                                <div class="w-8 h-8 rounded-full bg-white/30"></div>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <div id="drop-zone" class="drop-zone flex flex-wrap items-center justify-center gap-2 p-4" ondrop="drop(event)" ondragover="allowDrop(event)">
+                        <p id="zone-placeholder" class="text-gray-400 font-bold">Tarik Kelereng ke Sini</p>
+                    </div>
+
+                    <div class="mt-auto pt-6 flex justify-center">
+                        <button id="btn-check" class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-10 rounded-2xl shadow-lg transition-transform active:scale-95 hidden" onclick="checkL1()">
+                            Periksa Jawaban
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        let l1Count = 0;
+        function allowDrop(ev) { ev.preventDefault(); ev.currentTarget.classList.add('active'); }
+        function drag(ev) { ev.dataTransfer.setData("text", ev.target.id); }
+        function drop(ev) {
+            ev.preventDefault();
+            ev.currentTarget.classList.remove('active');
+            const data = ev.dataTransfer.getData("text");
+            const marble = document.getElementById(data);
+            if (ev.currentTarget.id === 'drop-zone') {
+                document.getElementById('zone-placeholder').classList.add('hidden');
+                ev.currentTarget.appendChild(marble);
+                l1Count++;
+                document.getElementById('btn-check').classList.remove('hidden');
+                // Simulate sound
+                showFeedback(`Dihitung: ${l1Count}`);
+            }
+        }
+
+        function checkL1() {
+            if (l1Count === 7) {
+                updateScore(20);
+                nextLevel();
+            } else {
+                showFeedback("Coba hitung lagi ya!");
+            }
+        }
+
+        // --- LEVEL 2: PIKTORIAL ---
+        function renderLevel2() {
+            levelIndicator.innerText = "Level 2: Fase Piktorial (Gambar)";
+            gameContainer.innerHTML = `
+                <div class="fade-in flex-1">
+                    <h2 class="text-2xl title-font text-gray-800 mb-4 text-center">Pilih Gambar yang Benar</h2>
+                    <p class="text-lg text-gray-600 mb-8 text-center">Manakah gambar yang menunjukkan <br> <span class="bg-blue-100 px-3 py-1 rounded-lg font-bold text-blue-700">3 + 4</span> ?</p>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <button onclick="checkL2(false)" class="p-4 border-4 border-gray-100 rounded-2xl hover:border-blue-400 transition-all flex flex-col items-center">
+                            <div class="flex gap-1 mb-2">
+                                ${Array(3).fill('<div class="w-6 h-6 rounded-full bg-red-400"></div>').join('')}
+                                <span class="mx-2 font-bold">+</span>
+                                ${Array(2).fill('<div class="w-6 h-6 rounded-full bg-blue-400"></div>').join('')}
+                            </div>
+                            <span class="text-sm font-bold text-gray-500">Pilihan A</span>
+                        </button>
+
+                        <button onclick="checkL2(true)" class="p-4 border-4 border-gray-100 rounded-2xl hover:border-blue-400 transition-all flex flex-col items-center">
+                            <div class="flex gap-1 mb-2">
+                                ${Array(3).fill('<div class="w-6 h-6 rounded-full bg-green-400"></div>').join('')}
+                                <span class="mx-2 font-bold">+</span>
+                                ${Array(4).fill('<div class="w-6 h-6 rounded-full bg-yellow-400"></div>').join('')}
+                            </div>
+                            <span class="text-sm font-bold text-gray-500">Pilihan B</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function checkL2(correct) {
+            if (correct) {
+                updateScore(20);
+                nextLevel();
+            } else {
+                showFeedback("Ups, coba cek jumlahnya!");
+            }
+        }
+
+        // --- LEVEL 3: ABSTRAK ---
+        function renderLevel3() {
+            levelIndicator.innerText = "Level 3: Fase Abstrak (Simbol)";
+            gameContainer.innerHTML = `
+                <div class="fade-in flex-1">
+                    <h2 class="text-2xl title-font text-gray-800 mb-4 text-center">Tantangan Simbol Angka</h2>
+                    <p class="text-lg text-gray-600 mb-8 text-center">Selesaikan soal ini dengan cepat!</p>
+                    
+                    <div class="bg-blue-50 p-8 rounded-3xl text-center mb-8">
+                        <p class="text-5xl title-font text-blue-600 mb-4">6 + 2 = ?</p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        ${[6, 7, 8, 9].map(num => `
+                            <button onclick="checkL3(${num})" class="bg-white border-2 border-blue-200 hover:bg-blue-600 hover:text-white text-blue-600 text-3xl title-font py-4 rounded-2xl transition-colors">
+                                ${num}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function checkL3(num) {
+            if (num === 8) {
+                updateScore(20);
+                nextLevel();
+            } else {
+                showFeedback("Hitung sekali lagi, kamu pasti bisa!");
+            }
+        }
+
+        // --- LEVEL 4: INTEGRASI STEAM ---
+        function renderLevel4() {
+            levelIndicator.innerText = "Level 4: Daily Life (STEAM)";
+            gameContainer.innerHTML = `
+                <div class="fade-in flex-1">
+                    <h2 class="text-2xl title-font text-gray-800 mb-4 text-center">Misi Toko Buku</h2>
+                    <div class="flex justify-center mb-6">
+                        <div class="text-6xl">📚</div>
+                    </div>
+                    <p class="text-lg text-gray-700 bg-yellow-50 p-4 rounded-xl border-l-4 border-yellow-400 mb-8">
+                        "Kamu memiliki <strong>5 buku</strong> di rumah. <br> Kemarin, paman memberikan <strong>3 buku</strong> lagi sebagai hadiah. <br> Berapa jumlah buku kamu sekarang?"
+                    </p>
+
+                    <div class="space-y-4">
+                        <input type="number" id="steam-input" placeholder="Tulis jawabanmu..." class="w-full p-4 text-2xl text-center border-2 border-gray-200 rounded-2xl focus:border-blue-400 outline-none">
+                        <button onclick="checkL4()" class="w-full bg-blue-600 text-white title-font text-xl py-4 rounded-2xl shadow-lg hover:bg-blue-700">
+                            Kirim Jawaban
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function checkL4() {
+            const val = document.getElementById('steam-input').value;
+            if (parseInt(val) === 8) {
+                updateScore(40);
+                renderFinal();
+            } else {
+                showFeedback("Hitung jumlah bukunya ya!");
+            }
+        }
+
+        // --- FINAL RESULTS ---
+        function renderFinal() {
+            levelIndicator.innerText = "Petualangan Selesai!";
+            gameContainer.innerHTML = `
+                <div class="fade-in text-center flex-1 flex flex-col items-center justify-center">
+                    <div class="text-8xl mb-6">🏆</div>
+                    <h2 class="text-3xl title-font text-gray-800 mb-2">Luar Biasa!</h2>
+                    <p class="text-gray-600 mb-8 text-xl">Kamu telah menyelesaikan semua tantangan.</p>
+                    
+                    <div class="bg-green-50 px-10 py-6 rounded-3xl mb-8 border-2 border-green-200">
+                        <p class="text-sm font-bold text-green-600 uppercase mb-1">Skor Akhir Kamu</p>
+                        <p class="text-6xl title-font text-green-700">${score}</p>
+                    </div>
+
+                    <button onclick="location.reload()" class="bg-blue-600 text-white px-10 py-4 rounded-2xl title-font text-xl hover:scale-105 transition-transform shadow-xl">
+                        Main Lagi <i class="fas fa-undo ml-2"></i>
+                    </button>
+                    
+                    <div class="mt-8 grid grid-cols-2 gap-4 w-full text-xs font-bold text-gray-400">
+                        <div class="p-3 bg-gray-50 rounded-lg">Kognitif: TUNTAS ✅</div>
+                        <div class="p-3 bg-gray-50 rounded-lg">Psikomotor: AKTIF ✅</div>
+                    </div>
+                </div>
+            `;
+            spawnConfetti();
+        }
+
+        function spawnConfetti() {
+            for(let i=0; i<100; i++) {
+                const confetti = document.createElement('div');
+                confetti.classList.add('confetti');
+                confetti.style.left = Math.random() * 100 + 'vw';
+                confetti.style.top = '-20px';
+                confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.transform = `rotate(${Math.random() * 360}deg)`;
+                document.body.appendChild(confetti);
+
+                const duration = Math.random() * 3 + 2;
+                confetti.animate([
+                    { top: '-20px', opacity: 1 },
+                    { top: '100vh', opacity: 0, transform: `rotate(${Math.random() * 1000}deg)` }
+                ], {
+                    duration: duration * 1000,
+                    easing: 'linear'
+                });
+
+                setTimeout(() => confetti.remove(), duration * 1000);
+            }
+        }
+
+        function renderLevel() {
+            switch(currentLevel) {
+                case 1: renderLevel1(); break;
+                case 2: renderLevel2(); break;
+                case 3: renderLevel3(); break;
+                case 4: renderLevel4(); break;
+            }
+        }
+
+        // Initialize Game
+        window.onload = () => {
+            renderLevel();
+        };
+    </script>
+</body>
+</html>
